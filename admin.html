@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>SANDRIX — Master Control</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+  :root { --ink:#0b1310; --panel:#131c18; --panel-2:#17221c; --line:#263630; --gold:#c9a24b; --gold-bright:#f0cd7e; --jade:#3fc487; --jade-glow:rgba(63,196,135,.22); --ruby:#e0594a; --ruby-glow:rgba(224,89,74,.22); --paper:#eee7d6; --paper-dim:#8d9591; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--ink); color:var(--paper); font-family:'Space Grotesk', sans-serif; padding:24px; }
+  .wrap { max-width:1000px; margin:0 auto; }
+  .header { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; flex-wrap:wrap; gap:12px; }
+  h1 { font-family:'Fraunces', serif; color:var(--gold); margin:0; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media(max-width:768px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:24px; }
+  .card-title { font-size:0.85rem; color:var(--paper-dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:20px; font-weight:700; }
+
+  button { font-family:inherit; font-weight:700; padding:16px; border-radius:12px; border:none; cursor:pointer; width:100%; margin-bottom:12px; transition:transform 0.1s; }
+  button:active { transform:scale(0.98); }
+
+  .btn-master { background:var(--gold); color:#1a1408; font-size:1.3rem; box-shadow:0 8px 20px rgba(201,162,75,0.3); }
+  .btn-master:disabled { background:var(--line); color:var(--paper-dim); box-shadow:none; cursor:not-allowed; }
+
+  .btn-outline { background:transparent; border:1px solid var(--line); color:var(--paper); }
+  .btn-outline:hover { border-color:var(--gold); color:var(--gold); }
+
+  .btn-danger { background:rgba(224,89,74,.10); border:1px solid var(--ruby); color:var(--ruby); }
+  .btn-danger:hover { background:var(--ruby); color:#fff; }
+
+  select { width:100%; padding:14px; background:var(--panel-2); border:1px solid var(--line); color:var(--paper); border-radius:10px; font-family:inherit; font-size:0.95rem; margin-bottom:10px; outline:none; }
+  label { display:block; font-size:0.75rem; color:var(--paper-dim); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:6px; }
+  .field { margin-bottom:14px; }
+
+  .roster { display:flex; flex-direction:column; gap:10px; max-height:460px; overflow-y:auto; }
+  .row { display:flex; justify-content:space-between; align-items:center; background:var(--panel-2); padding:12px 16px; border-radius:12px; border:1px solid var(--line); gap:10px; }
+  .kick-btn { background:var(--ruby); color:#fff; padding:6px 12px; border-radius:6px; font-size:0.72rem; width:auto; margin:0; flex-shrink:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div><h1>SANDRIX Central Command</h1><div style="color:var(--paper-dim); font-size:0.9rem; margin-top:5px;">Session Engine Orchestration</div></div>
+    <div id="status" style="background:var(--panel-2); padding:10px 20px; border-radius:24px; border:1px solid var(--line); font-weight:700; font-size:1rem; letter-spacing:1px;">READY</div>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">Pregame Settings</div>
+        <div class="field">
+          <label>Difficulty</label>
+          <select id="diffSelect">
+            <option value="standard">Standard (10%–30% Volatility)</option>
+            <option value="high" selected>High (20%–50% Volatility)</option>
+            <option value="hyper">Hyper (40%–95% Volatility)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Asset Pool</label>
+          <select id="stockSelect">
+            <option value="5">5 Core Stocks</option>
+            <option value="7" selected>7 Stocks</option>
+            <option value="10">10 Stocks (Max)</option>
+          </select>
+        </div>
+        <button class="btn-outline" onclick="saveSettings()">Save Game Settings</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Active Connections (<span id="count">0</span>)</div>
+        <div class="roster" id="roster"><div style="color:var(--paper-dim); text-align:center; padding:20px;">No players connected.</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card" style="border-color:rgba(201,162,75,.4); margin-bottom:20px; background: linear-gradient(160deg, rgba(201,162,75,0.08), var(--panel));">
+        <div class="card-title">Global Synchronization</div>
+        <button class="btn-master" id="startBtn" onclick="socket.emit('adminStartGame')">🚀 START GAME FOR EVERYONE</button>
+        <div style="font-size:0.8rem; color:var(--paper-dim); text-align:center;">Forcefully transitions all lobby players into live arena.</div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px; border-color:rgba(63,196,135,0.3);">
+        <div class="card-title" style="color:var(--jade);">Force Trigger News</div>
+        <select id="newsSelect"></select>
+        <button class="btn-outline" style="border-color:var(--jade); color:var(--jade);" onclick="forceNews()">⚡ Broadcast News Event Now</button>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">Network Bots</div>
+        <div style="display:flex; gap:10px;">
+          <button class="btn-outline" onclick="socket.emit('admin_add_bot')">➕ Inject Bot</button>
+          <button class="btn-outline" onclick="socket.emit('admin_remove_all_bots')">🧹 Purge Bots</button>
+        </div>
+      </div>
+      <div class="card" style="border-color:rgba(224,89,74,0.3);">
+        <div class="card-title" style="color:var(--ruby);">Hard Stop / Wipe</div>
+        <button class="btn-danger" onclick="socket.emit('admin_pause_game')">⏸ Toggle Market Freeze</button>
+        <button class="btn-danger" style="background:transparent;" onclick="if(confirm('Wipe session states for all clients?')) socket.emit('admin_reset_session')">🗑 Factory Reset Entire Session</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+  function forceNews() {
+    const idx = document.getElementById('newsSelect').value;
+    socket.emit('admin_force_news', idx);
+  }
+  function saveSettings() {
+    const difficulty = document.getElementById('diffSelect').value;
+    const stockCount = parseInt(document.getElementById('stockSelect').value);
+    socket.emit('admin_update_settings', { difficulty, stockCount });
+  }
+
+  socket.on('connect', () => socket.emit('admin_join'));
+  socket.on('admin_state', state => {
+    const st = document.getElementById('status');
+    const btn = document.getElementById('startBtn');
+
+    if (state.gameState.running) {
+      st.textContent = state.gameState.paused ? 'SYSTEM FROZEN' : `LIVE - ROUND ${state.gameState.round}`;
+      st.style.color = state.gameState.paused ? 'var(--gold)' : 'var(--jade)';
+      btn.textContent = '✅ SYSTEM ACTIVE'; btn.disabled = true;
+    } else if (state.gameState.sessionOver) {
+      st.textContent = 'SESSION CONCLUDED'; st.style.color = 'var(--paper)';
+      btn.textContent = '🛑 SESSION OVER'; btn.disabled = true;
+    } else {
+      st.textContent = 'AWAITING START'; st.style.color = 'var(--paper-dim)';
+      btn.textContent = '🚀 START GAME FOR EVERYONE'; btn.disabled = false;
+    }
+
+    const newsSel = document.getElementById('newsSelect');
+    if (newsSel.children.length === 0 && state.news) {
+      newsSel.innerHTML = state.news.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+    }
+
+    if (state.currentDifficulty) document.getElementById('diffSelect').value = state.currentDifficulty;
+    if (state.activeStockCount) document.getElementById('stockSelect').value = state.activeStockCount;
+
+    document.getElementById('count').textContent = state.players.length;
+    const r = document.getElementById('roster');
+    if (!state.players.length) r.innerHTML = '<div style="color:var(--paper-dim); text-align:center; padding:20px;">No players active in lobby.</div>';
+    else r.innerHTML = state.players.map(p => `
+      <div class="row">
+        <div>
+          <b style="font-size:1.05rem;">${p.name}</b>
+          ${p.isBot?'<span style="font-size:0.68rem; color:#38bdf8; background:rgba(56,189,248,.1); padding:3px 8px; border-radius:6px; margin-left:8px;">AI NODE</span>':''}
+          ${!p.connected && !p.isBot?'<span style="font-size:0.68rem; color:var(--paper-dim); background:rgba(255,255,255,.06); padding:3px 8px; border-radius:6px; margin-left:8px;">OFFLINE</span>':''}
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div style="font-family:'JetBrains Mono', monospace; font-weight:700; color:var(--jade); font-size:1.05rem;">${fmt(p.netWorth)}</div>
+          <button class="kick-btn" onclick="socket.emit('admin_kick_player', '${p.id}')">Kick</button>
+        </div>
+      </div>`).join('');
+  });
+</script>
+</body>
+</html>

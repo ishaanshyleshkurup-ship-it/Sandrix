@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><title>SANDRIX Stadium Projector</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+  :root { --ink:#0b1310; --panel:#131c18; --panel-2:#17221c; --line:#263630; --gold:#c9a24b; --gold-bright:#f0cd7e; --jade:#3fc487; --jade-glow:rgba(63,196,135,.22); --ruby:#e0594a; --ruby-glow:rgba(224,89,74,.22); --paper:#eee7d6; --paper-dim:#8d9591; }
+  body { margin:0; background:var(--ink); color:var(--paper); font-family:'Space Grotesk', sans-serif; padding:40px; overflow:hidden; }
+  h1 { font-family:'Fraunces', serif; color:var(--gold); font-size:2.5rem; margin:0; }
+  .grid { display:grid; grid-template-columns:1.8fr 1fr; gap:30px; margin-top:20px; height: 85vh; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:24px; display:flex; flex-direction:column; overflow:hidden; }
+  .title { font-size:1rem; color:var(--paper-dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:16px; font-weight:700; flex-shrink:0; }
+  .num { font-family:'JetBrains Mono', monospace; }
+
+  .paused-badge { display:none; align-items:center; gap:8px; background:rgba(201,162,75,.12); border:1px solid var(--gold); color:var(--gold); padding:6px 14px; border-radius:999px; font-weight:700; font-size:0.9rem; margin-top:6px; }
+  .paused-badge.show { display:inline-flex; }
+  @keyframes pausePulse { 0%,100%{ opacity:1; } 50%{ opacity:.5; } }
+  .paused-badge.show { animation: pausePulse 1.4s ease-in-out infinite; }
+
+  /* Live room-wide event ticker — surfaces shared effects like Market Impact
+     and Bubble Burst so the whole room sees what just moved the market. */
+  #eventTicker { position:fixed; top:0; left:0; right:0; z-index:9000; display:flex; flex-direction:column; gap:8px; padding:14px; pointer-events:none; }
+  .event-toast { align-self:center; max-width:80vw; background:var(--panel); border:1px solid var(--gold); color:var(--gold-bright); padding:12px 26px; border-radius:12px; font-weight:700; font-size:1.15rem; box-shadow:0 8px 30px rgba(0,0,0,.4); animation: eventIn .3s ease, eventOut .4s ease 3.6s forwards; }
+  @keyframes eventIn { 0%{ transform:translateY(-20px); opacity:0; } 100%{ transform:translateY(0); opacity:1; } }
+  @keyframes eventOut { 0%{ opacity:1; } 100%{ opacity:0; transform:translateY(-10px); } }
+
+  /* Triple-Column Leaderboard */
+  .leaderboard-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; grid-auto-flow: column; grid-template-rows: repeat(12, auto); flex: 1; align-content: start;}
+  .lb-row { display:flex; justify-content:space-between; padding:10px 14px; background:#17221c; border-radius:10px; border:1px solid var(--line); font-size:1.1rem; transition: transform 0.3s, box-shadow 0.3s; }
+  .lb-row.you { border-color:var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+
+  /* Row Flashing Animations */
+  .flash-up { animation: flashG 1.2s; }
+  .flash-down { animation: flashR 1.2s; }
+  @keyframes flashG { 0% {box-shadow: 0 0 20px var(--jade), inset 0 0 10px var(--jade); border-color: var(--jade); transform: scale(1.02);} 100% {box-shadow: none; border-color: var(--line); transform: scale(1);} }
+  @keyframes flashR { 0% {box-shadow: 0 0 20px var(--ruby), inset 0 0 10px var(--ruby); border-color: var(--ruby); transform: scale(0.98);} 100% {box-shadow: none; border-color: var(--line); transform: scale(1);} }
+
+  /* Matrix Equities */
+  .stock-grid { display:flex; flex-direction:column; gap:16px; flex:1; overflow-y:auto; }
+  .stock-box { background:#17221c; padding:18px 24px; border-radius:12px; border:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+  .stock-box .sector-tag { font-size:0.75rem; color:var(--paper-dim); text-transform:uppercase; letter-spacing:0.5px; margin-top:2px; }
+
+  /* Cinematic Alert Overlay */
+  .round-alert-overlay {
+    position: fixed; inset: 0; z-index: 10000;
+    background: rgba(11,19,16,0.85); backdrop-filter: blur(16px);
+    display: none; align-items: center; justify-content: center; flex-direction: column;
+    opacity: 0; transition: opacity 0.4s ease;
+  }
+  .round-alert-overlay.show { display: flex; opacity: 1; }
+  .alert-title { font-size: 6rem; font-family: 'Fraunces', serif; color: var(--gold); text-align: center; line-height: 1; animation: scaleUp 0.6s cubic-bezier(.2,.9,.3,1.4) forwards; }
+  .alert-sub { font-size: 2rem; color: var(--paper); letter-spacing: 4px; margin-top: 20px; text-transform: uppercase; font-weight: 700; opacity:0; animation: fadeIn 0.5s 0.3s forwards; }
+  @keyframes scaleUp { 0% {transform: scale(0.5); opacity:0;} 100% {transform: scale(1); opacity:1;} }
+  @keyframes fadeIn { 0% {opacity:0;} 100% {opacity:1;} }
+
+  /* High Frequency Tick Pulse */
+  .tick-pulse { animation: tPulse 0.3s infinite alternate; color: var(--ruby) !important; text-shadow: 0 0 15px var(--ruby); }
+  @keyframes tPulse { from { opacity: 1; } to { opacity: 0.5; } }
+
+  .admin-footer-link { position:fixed; bottom:10px; right:20px; color:var(--line); text-decoration:none; font-size:1.5rem; transition:color 0.2s; z-index:50;}
+  .admin-footer-link:hover { color:var(--paper-dim); }
+
+  .game-over-overlay { position:fixed; inset:0; z-index:10001; background:var(--ink); padding:40px 24px; text-align:center; display:none; flex-direction:column; justify-content:flex-start; align-items:center; overflow-y:auto;}
+  .go-title-trophy { font-size:3.5rem; font-family:'Fraunces', serif; font-weight:900; color:#fff; display:flex; align-items:center; gap:20px; margin-bottom:10px; margin-top:20px;}
+  .go-subtitle { font-size:1.4rem; color:var(--paper-dim); margin-bottom:40px; letter-spacing:1px; }
+
+  .podium { display:flex; align-items:flex-end; justify-content:center; gap:40px; margin-top:30px; margin-bottom:40px;}
+  .podium-box { background:var(--panel-2); border-radius:16px 16px 0 0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:20px; color:#1a1408; font-family:'Space Grotesk', sans-serif;}
+  .podium-box.rank-1 { height:360px; width:220px; background:var(--gold); box-shadow:0 0 40px rgba(201,162,75,0.3); position:relative; }
+  .podium-box.rank-2 { height:260px; width:180px; background:#e2e8f0; }
+  .podium-box.rank-3 { height:200px; width:180px; background:#cd7f32; }
+  .p-crown { position:absolute; top:-35px; font-size:45px; }
+  .p-name { font-weight:700; font-size:1.5rem; margin-bottom:10px; margin-top:10px; text-align:center;}
+  .p-nw { font-family:'JetBrains Mono', monospace; font-size:1.2rem; font-weight:600; opacity:0.8; margin-bottom:20px;}
+  .p-rank-big { font-size:6rem; font-weight:900; line-height:1; }
+
+  .go-full-lb { width:100%; max-width:800px; margin:0 auto; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:30px; }
+  .go-full-lb-title { font-size:1.2rem; font-weight:700; color:var(--paper-dim); margin-bottom:20px; text-transform:uppercase; letter-spacing:1px; border-bottom:1px solid var(--line); padding-bottom:10px; text-align:left;}
+</style>
+</head>
+<body>
+<div id="eventTicker"></div>
+  <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:20px;">
+    <div>
+      <h1>SANDRIX Trading Arena</h1>
+      <div style="color:var(--paper-dim); font-size:1.2rem; margin-top:4px;" id="status">Awaiting Master Node...</div>
+      <div class="paused-badge" id="pausedBadge">⏸ Market Frozen by Host</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:2rem; font-weight:700; color:var(--gold);" id="timer">--:--</div>
+      <div style="font-size:1rem; color:var(--paper-dim); font-weight:700;" id="ticker-display">Tick: --</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="title">Roster Net Liquidity Rankings</div><div class="leaderboard-container" id="leaderboard"></div></div>
+    <div class="card"><div class="title">Active Market Matrix</div><div class="stock-grid" id="stocks"></div></div>
+  </div>
+
+  <div class="round-alert-overlay" id="round-alert">
+    <div class="alert-title" id="alert-t">ROUND 1</div>
+    <div class="alert-sub" id="alert-s">MARKET OPEN</div>
+  </div>
+
+  <div id="gameover" class="game-over-overlay">
+    <div class="go-title-trophy">🏆 TRADING SESSION CONCLUDED 🏆</div>
+    <div class="go-subtitle">Final Net Worth Ranking Standings Podium</div>
+    <div class="podium" id="podium"></div>
+    <div class="go-full-lb">
+      <div class="go-full-lb-title">Full Roster Standings</div>
+      <div id="go-full-lb-list" style="display:grid; grid-template-columns:1fr 1fr; gap:15px; text-align:left;"></div>
+    </div>
+  </div>
+
+  <a href="/admin" class="admin-footer-link">⚙</a>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const fmt = n => '₹' + Math.round(n).toLocaleString('en-IN');
+
+  const ROUND_COPY = {
+    1: 'MARKET OPEN',
+    2: 'VOLATILITY RISING',
+    3: 'MOMENTUM SURGE',
+    4: 'DANGER ZONE',
+    5: 'HYPER-SPEED FINALE'
+  };
+
+  let currentRound = null;
+  let previousRanks = {};
+  let alertTimer = null;
+
+  function triggerAlert(round) {
+    const overlay = document.getElementById('round-alert');
+    document.getElementById('alert-t').textContent = `ROUND ${round}`;
+    document.getElementById('alert-s').textContent = ROUND_COPY[round] || 'ACTIVE TRADING';
+    overlay.classList.add('show');
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(() => overlay.classList.remove('show'), 2500);
+  }
+
+  socket.on('init_data', data => {
+    if (data.gameState && data.gameState.sessionOver && data.leaderboard) showGameOver(data.leaderboard);
+  });
+
+  socket.on('tick', data => {
+    const gs = data.gameState;
+    document.getElementById('status').textContent = `Round ${gs.round} / 5 | ${gs.news}`;
+    document.getElementById('pausedBadge').classList.toggle('show', !!gs.paused);
+
+    const m = Math.floor(gs.roundSecondsLeft / 60), s = gs.roundSecondsLeft % 60;
+    document.getElementById('timer').textContent = `${m}:${s < 10 ? '0' : ''}${s}`;
+
+    const tickerEl = document.getElementById('ticker-display');
+    tickerEl.textContent = `Tick: ${gs.tickSecondsLeft}s`;
+    tickerEl.classList.toggle('tick-pulse', gs.round >= 4 || gs.tickSecondsLeft <= 3);
+
+    if (currentRound !== gs.round && gs.running) {
+      currentRound = gs.round;
+      triggerAlert(gs.round);
+      document.getElementById('gameover').style.display = 'none';
+    }
+
+    document.getElementById('stocks').innerHTML = gs.stocks.map(st => `<div class="stock-box"><div><div style="color:var(--gold); font-weight:900; font-size:1.6rem; letter-spacing:1px;">${st.id}</div><div style="color:var(--paper-dim); font-size:1rem;">${st.name}</div><div class="sector-tag">${st.sector||''}</div></div><div class="num" style="font-size:2rem; font-weight:700;">${fmt(st.price)}</div></div>`).join('');
+
+    const newRanks = {};
+    document.getElementById('leaderboard').innerHTML = data.leaderboard.map((p) => {
+      newRanks[p.name] = p.rank;
+      let flashClass = '';
+      if (previousRanks[p.name] !== undefined) {
+        if (p.rank < previousRanks[p.name]) flashClass = 'flash-up';
+        if (p.rank > previousRanks[p.name]) flashClass = 'flash-down';
+      }
+      return `<div class="lb-row ${flashClass}"><div><span style="color:var(--paper-dim); margin-right:10px; width:30px; display:inline-block;">🏅 ${p.rank}</span><b>${p.name}</b>${p.isBot?' <span style="font-size:0.7rem;color:#38bdf8;">AI</span>':''}</div><div class="num" style="color:var(--jade);">${fmt(p.netWorth)}</div></div>`;
+    }).join('');
+
+    previousRanks = newRanks;
+  });
+
+  function showGameOver(leaderboard) {
+    const podiumEl = document.getElementById('podium');
+    let html = '';
+    if (leaderboard[1]) html += `<div class="podium-box rank-2"><div class="p-name">${leaderboard[1].name}</div><div class="p-nw">${fmt(leaderboard[1].netWorth)}</div><div class="p-rank-big">2</div></div>`;
+    if (leaderboard[0]) html += `<div class="podium-box rank-1"><div class="p-crown">👑</div><div class="p-name">${leaderboard[0].name}</div><div class="p-nw">${fmt(leaderboard[0].netWorth)}</div><div class="p-rank-big">1</div></div>`;
+    if (leaderboard[2]) html += `<div class="podium-box rank-3"><div class="p-name">${leaderboard[2].name}</div><div class="p-nw">${fmt(leaderboard[2].netWorth)}</div><div class="p-rank-big">3</div></div>`;
+    podiumEl.innerHTML = html;
+
+    document.getElementById('go-full-lb-list').innerHTML = leaderboard.map((p) => `<div class="lb-row" style="background:none; border:none; padding:8px 0; border-bottom:1px solid rgba(255,255,255,0.1); font-size:1.2rem;"><div class="lb-left"><span class="lb-rank" style="color:#fff; margin-right:12px;">#${p.rank}</span><span class="lb-name" style="color:var(--paper); font-weight:600;">${p.name}</span></div><div class="lb-val" style="color:var(--jade);">${fmt(p.netWorth)}</div></div>`).join('');
+
+    document.getElementById('gameover').style.display = 'flex';
+  }
+
+  socket.on('game_over', leaderboard => { showGameOver(leaderboard); });
+  socket.on('session_reset', () => { location.reload(); });
+
+  // Room-wide events (Market Impact, Bubble Burst) are broadcast via io.emit and
+  // are the only 'penalty' messages this screen will ever receive — personal
+  // fines (Paper Hands, Inflation Tax, etc.) are sent to individual players only.
+  socket.on('penalty', msg => {
+    const ticker = document.getElementById('eventTicker');
+    const el = document.createElement('div');
+    el.className = 'event-toast';
+    el.textContent = msg;
+    ticker.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  });
+</script>
+</body>
+</html>
